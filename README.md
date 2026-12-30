@@ -51,6 +51,18 @@ The job targets the repository-level self-hosted runner `ludusavi-manifest-pc` w
 
 The workflow only triggers on `schedule` and `workflow_dispatch`; it is not triggered by pull requests or untrusted branches. Runner files live outside the repository under the user's local AppData folder. If GitHub-hosted runners become available, switch `runs-on` to `ubuntu-latest` and use the bash versions of the change-detection/job-summary steps.
 
+### Local fallback schedule
+
+At setup time, GitHub was leaving **all** Actions jobs for this account queued without assigning a runner (GitHub-hosted and self-hosted, across repositories). To keep the weekly updates actually running, a current-user Windows Scheduled Task named `LudusaviAugmentedManifestWeekly` runs Mondays at 01:05 local time (after the 05:23 UTC GitHub schedule). It calls:
+
+```powershell
+scripts\run-local-weekly.cmd
+```
+
+which runs `scripts/local_weekly_update.py` and appends output to `build/local-weekly.log`. The fallback performs the same flow: build from live sources against `main`, push `automation/weekly-manifest` only when the manifest differs, create or update the review PR with the generated summary, and never merge. It uses the machine's existing Git credential for GitHub and the repository `origin`; no token is stored in the repository. If the GitHub workflow starts working later, it and the fallback target the same branch/PR, so one run is a no-op after the other.
+
+The scheduled task runs only while the user is signed in and the PC is on. The GitHub workflow remains active and will take over automatically when GitHub assigns Actions jobs normally.
+
 ## Merge rules
 
 Implemented in [`scripts/build_manifest.py`](scripts/build_manifest.py):
