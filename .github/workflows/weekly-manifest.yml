@@ -1,0 +1,94 @@
+name: Weekly manifest PR
+
+on:
+  schedule:
+    # Mondays at 05:23 UTC. GitHub may delay scheduled runs during high load.
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: weekly-augmented-manifest
+  cancel-in-progress: false
+
+jobs:
+  build-and-propose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build merged manifest
+        run: python scripts/build_manifest.py --output manifest.yaml --summary build/pr-body.md
+
+      - name: Detect manifest changes
+        id: changes
+        run: |
+          if [ ! -f manifest.yaml ]; then
+            echo "manifest.yaml was not generated" >&2
+            exit 1
+          fi
+          if git ls-files --error-unmatch manifest.yaml >/dev/null 2>&1 && git diff --quiet -- manifest.yaml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No manifest changes detected; no PR opened." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "Manifest changes detected; preparing a review PR." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Add semantic summary to job summary
+        if: always()
+        run: |
+          if [ -f build/pr-body.md ]; then
+            cat build/pr-body.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Open or update review PR
+        id: pr
+        if: steps.changes.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          base: main
+          branch: automation/weekly-manifest
+          delete-branch: true
+          add-paths: manifest.yaml
+          commit-message: "chore: update merged Ludusavi manifest"
+          title: "Weekly Ludusavi manifest update"
+          body-path: build/pr-body.md
+          labels: automated, manifest
+          draft: false
+
+      - name: Report review PR
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          PR_URL: ${{ steps.pr.outputs.pull-request-url }}
+          PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
+        run: |
+          echo "Review PR #${PR_NUMBER}: ${PR_URL}"
+          {
+            echo ""
+            echo "### Review PR"
+            echo ""
+            echo "- PR: ${PR_URL}"
+            echo "- Branch: \`automation/weekly-manifest\`"
+            echo "- This workflow never merges the PR automatically."
+          } >> "$GITHUB_STEP_SUMMARY"
