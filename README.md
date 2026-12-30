@@ -78,6 +78,10 @@ Implemented in [`scripts/build_manifest.py`](scripts/build_manifest.py):
 
 Each run also reparses the generated YAML and checks it is structurally identical to the in-memory merged object before writing files.
 
+### Upstream credentials and push protection
+
+The upstream primary manifest contains `launch.arguments` for some games that include third-party service credentials (for example, AWS GameLift keys in a game's Steam launch options). GitHub's push protection flags these strings. Because this repository is a generated mirror of public upstream data and must keep primary entries intact, secret scanning push protection is disabled for this repository, and an API push-protection bypass was recorded for the initial manifest branch. Do not reuse any credentials embedded in upstream manifest data.
+
 ## Defaults and overrides
 
 Defaults in `scripts/build_manifest.py`:
