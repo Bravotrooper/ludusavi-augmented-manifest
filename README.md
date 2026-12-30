@@ -19,10 +19,20 @@ manifest:
   secondary:
     - url: "https://raw.githubusercontent.com/Bravotrooper/ludusavi-augmented-manifest/main/manifest.yaml"
       enable: true
-      integration: override
+      integration: extend
+    # Keep your other secondary manifests AFTER this entry.
+    # - url: "https://raw.githubusercontent.com/DogancanYr/ludusavi-piracy-manifest/refs/heads/main/Piracy-manifest.yaml"
+    #   enable: true
+    #   integration: extend
+    # - url: "https://raw.githubusercontent.com/BloodShed-Oni/ludusavi-extra-manifests/main/BS_ex-manifest.yaml"
+    #   enable: true
+    #   integration: extend
+    # - url: "https://raw.githubusercontent.com/hblamo/ludusavi-emudeck-manifest/main/manifest.yml"
+    #   enable: true
+    #   integration: extend
 ```
 
-`override` is recommended because the generated file is a complete, reviewed snapshot of the primary entries with the extra paths already merged in. Titles newly added upstream remain available from the primary manifest until the next weekly PR is merged. Restart Ludusavi or refresh its manifests after merging a PR.
+Place this entry **first** in the secondary list and use `integration: extend`. The generated manifest is a full snapshot of the primary entries plus hvmzx paths, so later secondary manifests must load after it. If it is placed last, its primary-derived metadata can overwrite broader conditions added by existing secondaries (for example, BloodShed-Oni broadens two shared save paths from Steam-only to Windows), and `override` would also discard secondary-only paths on overlapping titles. With `extend` first, existing secondaries layer on top and all paths/metadata are retained. Restart Ludusavi or refresh its manifests after merging a PR.
 
 Raw manifest URL after merge:
 
