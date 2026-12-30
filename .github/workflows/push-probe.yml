@@ -1,7 +1,0 @@
-name: Push probe
-on: push
-jobs:
-  probe:
-    runs-on: [self-hosted, windows, x64, ludusavi-manifest]
-    steps:
-      - run: Write-Host "push event runner works"
