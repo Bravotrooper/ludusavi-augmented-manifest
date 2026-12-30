@@ -45,6 +45,12 @@ Workflow: [`.github/workflows/weekly-manifest.yml`](.github/workflows/weekly-man
 
 The generated manifest is large (tens of thousands of games and over 200,000 extra file paths), so GitHub may collapse its file diff. The workflow's PR body and job summary contain a compact, exact semantic diff instead.
 
+### Runner
+
+The job targets the repository-level self-hosted runner `ludusavi-manifest-pc` with labels `self-hosted`, `windows`, `x64`, and `ludusavi-manifest`. It is a normal GitHub Actions runner installed on the owner's always-on Windows PC and started hidden at sign-in. GitHub-hosted runners were not being assigned to this repository's jobs (the jobs stayed queued with no runner), so the workflow uses the local runner to keep the weekly schedule functional.
+
+The workflow only triggers on `schedule` and `workflow_dispatch`; it is not triggered by pull requests or untrusted branches. Runner files live outside the repository under the user's local AppData folder. If GitHub-hosted runners become available, switch `runs-on` to `ubuntu-latest` and use the bash versions of the change-detection/job-summary steps.
+
 ## Merge rules
 
 Implemented in [`scripts/build_manifest.py`](scripts/build_manifest.py):

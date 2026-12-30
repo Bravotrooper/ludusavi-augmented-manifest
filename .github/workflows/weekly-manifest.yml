@@ -14,9 +14,15 @@ concurrency:
   group: weekly-augmented-manifest
   cancel-in-progress: false
 
+defaults:
+  run:
+    # The repository's registered runner is the Windows PC runner
+    # "ludusavi-manifest-pc" (labels: self-hosted, windows, x64, ludusavi-manifest).
+    shell: powershell
+
 jobs:
   build-and-propose:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, windows, x64, ludusavi-manifest]
     timeout-minutes: 25
     steps:
       - name: Check out repository
@@ -28,7 +34,6 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          cache: "pip"
 
       - name: Install dependencies
         run: python -m pip install --disable-pip-version-check -r requirements.txt
@@ -37,29 +42,31 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Build merged manifest
-        run: python scripts/build_manifest.py --output manifest.yaml --summary build/pr-body.md
+        run: python scripts\build_manifest.py --output manifest.yaml --summary build\pr-body.md
 
       - name: Detect manifest changes
         id: changes
         run: |
-          if [ ! -f manifest.yaml ]; then
-            echo "manifest.yaml was not generated" >&2
+          if (-not (Test-Path -LiteralPath 'manifest.yaml')) {
+            Write-Error 'manifest.yaml was not generated'
             exit 1
-          fi
-          if git ls-files --error-unmatch manifest.yaml >/dev/null 2>&1 && git diff --quiet -- manifest.yaml; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No manifest changes detected; no PR opened." | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "Manifest changes detected; preparing a review PR." | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
+          }
+          $change = git status --porcelain -- manifest.yaml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($change) {
+            "changed=true" >> $env:GITHUB_OUTPUT
+            "Manifest changes detected; preparing a review PR." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          } else {
+            "changed=false" >> $env:GITHUB_OUTPUT
+            "No manifest changes detected; no PR opened." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
 
       - name: Add semantic summary to job summary
         if: always()
         run: |
-          if [ -f build/pr-body.md ]; then
-            cat build/pr-body.md >> "$GITHUB_STEP_SUMMARY"
-          fi
+          if (Test-Path -LiteralPath 'build\pr-body.md') {
+            Get-Content -Raw -LiteralPath 'build\pr-body.md' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
 
       - name: Open or update review PR
         id: pr
@@ -83,12 +90,13 @@ jobs:
           PR_URL: ${{ steps.pr.outputs.pull-request-url }}
           PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
         run: |
-          echo "Review PR #${PR_NUMBER}: ${PR_URL}"
-          {
-            echo ""
-            echo "### Review PR"
-            echo ""
-            echo "- PR: ${PR_URL}"
-            echo "- Branch: \`automation/weekly-manifest\`"
-            echo "- This workflow never merges the PR automatically."
-          } >> "$GITHUB_STEP_SUMMARY"
+          Write-Host "Review PR #${env:PR_NUMBER}: ${env:PR_URL}"
+          $summary = @(
+            ''
+            '### Review PR'
+            ''
+            "- PR: $($env:PR_URL)"
+            '- Branch: `automation/weekly-manifest`'
+            '- This workflow never merges the PR automatically.'
+          )
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
