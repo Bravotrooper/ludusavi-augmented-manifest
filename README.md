@@ -53,7 +53,7 @@ The workflow only triggers on `schedule` and `workflow_dispatch`; it is not trig
 
 ### Local fallback schedule
 
-At setup time, GitHub was leaving **all** Actions jobs for this account queued without assigning a runner (GitHub-hosted and self-hosted, across repositories). To keep the weekly updates actually running, a current-user Windows Scheduled Task named `LudusaviAugmentedManifestWeekly` runs Mondays at 01:05 local time (after the 05:23 UTC GitHub schedule). It calls:
+At setup time, GitHub was leaving **all** Actions jobs for this account queued without assigning a runner (GitHub-hosted and self-hosted, across repositories). To keep the weekly updates actually running, a current-user Windows Scheduled Task named `LudusaviAugmentedManifestWeekly` runs Mondays at 02:05 local time (after the 05:23 UTC GitHub schedule in both standard and daylight time). It calls:
 
 ```powershell
 scripts\run-local-weekly.cmd
