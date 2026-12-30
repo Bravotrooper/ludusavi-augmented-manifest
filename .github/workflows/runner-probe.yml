@@ -1,0 +1,8 @@
+name: Self-hosted probe
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: self-hosted
+    steps:
+      - run: Write-Host "self-hosted runner works"
